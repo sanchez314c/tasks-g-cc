@@ -1,0 +1,438 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   TaskDeck — Neo-Noir Glass Monitor Design Tokens
+   Reference: tradoo/src/renderer/src/app.css (canonical implementation)
+   Generated: 2026-07-17 | FORGE Skill 7/33
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Backgrounds (darkest → lightest) ─────────────────────────────── */
+  --bg-void: #0a0b0e;
+  --bg-surface: #111214;
+  --bg-card: #141518;
+  --bg-card-hover: #1a1b1f;
+  --bg-sidebar: #0d0e10;
+  --bg-tertiary: #18191c;
+  --bg-input: #18191c;
+  --bg-modal: rgba(10, 11, 14, 0.94);
+  --bg-elevated: rgba(22, 23, 26, 0.92);
+  --bg-panel: rgba(17, 18, 20, 0.80);
+
+  /* ── Typography colors ────────────────────────────────────────────── */
+  --text-primary: #e8e8ec;
+  --text-secondary: #9a9aa6;
+  --text-muted: #5c5c6a;
+  --text-dim: #44444e;
+  --text-heading: #f4f4f7;
+  --text-accent: #00d4aa;
+  --text-inverse: #0a0b0e;
+
+  /* ── Accent — teal ────────────────────────────────────────────────── */
+  --accent-teal: #00d4aa;
+  --accent-teal-dim: rgba(0, 212, 170, 0.12);
+  --accent-teal-glow: rgba(0, 212, 170, 0.25);
+  --accent-teal-hover: #00b894;
+
+  /* ── Status ───────────────────────────────────────────────────────── */
+  --success: #10b981;
+  --warning: #f59e0b;
+  --error: #ef4444;
+
+  /* ── Borders ──────────────────────────────────────────────────────── */
+  --border-subtle: #1e1e24;
+  --border-light: #2a2a30;
+  --border-glow: rgba(0, 212, 170, 0.25);
+  --border-focus: #00d4aa;
+  --glass-border: rgba(255, 255, 255, 0.04);
+
+  /* ── Glass ────────────────────────────────────────────────────────── */
+  --glass-bg: rgba(255, 255, 255, 0.03);
+  --glass-highlight: rgba(255, 255, 255, 0.06);
+
+  /* ── White overlays (glass depth hierarchy) ───────────────────────── */
+  --overlay-3: rgba(255, 255, 255, 0.03);
+  --overlay-4: rgba(255, 255, 255, 0.04);
+  --overlay-5: rgba(255, 255, 255, 0.05);
+  --overlay-6: rgba(255, 255, 255, 0.06);
+  --overlay-8: rgba(255, 255, 255, 0.08);
+  --overlay-12: rgba(255, 255, 255, 0.12);
+  --overlay-20: rgba(255, 255, 255, 0.20);
+
+  /* ── Gradients ────────────────────────────────────────────────────── */
+  --gradient-card: linear-gradient(145deg, #141518, #18191c);
+  --gradient-sidebar: linear-gradient(180deg, #0d0e10, #0a0b0e);
+  --gradient-bg: linear-gradient(160deg, #0a0b0e, #0f1012);
+  --gradient-button: linear-gradient(135deg, #00d4aa, #00b894);
+
+  /* ── Shadows ──────────────────────────────────────────────────────── */
+  --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.15),
+                 0 4px 12px rgba(0, 0, 0, 0.2),
+                 0 8px 24px rgba(0, 0, 0, 0.15);
+  --shadow-card-hover: 0 4px 8px rgba(0, 0, 0, 0.2),
+                       0 8px 24px rgba(0, 0, 0, 0.25),
+                       0 16px 44px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 4px 8px rgba(0, 0, 0, 0.15),
+               0 8px 16px rgba(0, 0, 0, 0.15),
+               0 16px 32px rgba(0, 0, 0, 0.2),
+               0 32px 64px rgba(0, 0, 0, 0.25);
+  --shadow-glow: 0 0 16px rgba(0, 212, 170, 0.15);
+  --shadow-glow-strong: 0 0 24px rgba(0, 212, 170, 0.25);
+  --shadow-panel: 0 1px 3px rgba(0, 0, 0, 0.2),
+                  0 4px 16px rgba(0, 0, 0, 0.25),
+                  0 8px 32px rgba(0, 0, 0, 0.2);
+  --shadow-window: 0 4px 8px rgba(0, 0, 0, 0.4),
+                   0 8px 20px rgba(0, 0, 0, 0.45),
+                   0 14px 36px rgba(0, 0, 0, 0.35);
+
+  /* ── Border radius ────────────────────────────────────────────────── */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-card: 14px;
+  --radius-button: 10px;
+  --radius-input: 10px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+  --radius-window-shadow: 36px;
+
+  /* ── Typography ───────────────────────────────────────────────────── */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', Roboto, sans-serif;
+  --font-mono: 'SF Mono', Menlo, Consolas, monospace;
+
+  --font-2xs: 9px;
+  --font-xs: 10px;
+  --font-sm: 11px;
+  --font-base: 13px;
+  --font-md: 13.5px;
+  --font-lg: 15px;
+  --font-xl: 18px;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.2;
+  --line-height-snug: 1.3;
+  --line-height-normal: 1.4;
+  --line-height-relaxed: 1.5;
+
+  --letter-spacing-tight: -0.5px;
+  --letter-spacing-normal: 0;
+  --letter-spacing-wide: 0.5px;
+  --letter-spacing-wider: 1.2px;
+  --letter-spacing-widest: 1.4px;
+
+  /* ── Spacing (2px base unit) ──────────────────────────────────────── */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-10: 20px;
+  --space-12: 24px;
+  --space-16: 32px;
+  --space-20: 40px;
+
+  /* ── Layout constants ─────────────────────────────────────────────── */
+  --title-bar-height: 48px;
+  --status-bar-height: 28px;
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 36px;
+  --body-padding: 20px;
+
+  /* ── Transitions ──────────────────────────────────────────────────── */
+  --transition-fast: 150ms ease;
+  --transition-normal: 200ms ease;
+  --transition-bounce: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-spring: 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ── Z-index scale ────────────────────────────────────────────────── */
+  --z-body-shadow: -1;
+  --z-base: 0;
+  --z-sticky: 2;
+  --z-drag-handle: 50;
+  --z-title-bar: 100;
+  --z-window-controls: 200;
+  --z-dropdown: 300;
+  --z-modal: 500;
+  --z-about: 999;
+  --z-toast: 1000;
+  --z-error-boundary: 10000;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Frameless Window Shell — Linux Electron body::before shadow pattern
+   ═══════════════════════════════════════════════════════════════════════ */
+
+html,
+body {
+  background: transparent !important;
+  margin: 0;
+}
+
+body {
+  padding: var(--body-padding);
+  height: 100vh;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-family: var(--font-family);
+  font-size: var(--font-base);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Rounded window shadow — do NOT use box-shadow on .app-container.
+   Linux Electron frameless windows clip box-shadow at window bounds.
+   This pseudo sits behind the container and provides the visible shadow. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: var(--body-padding);
+  border-radius: var(--radius-window-shadow);
+  box-shadow: var(--shadow-window);
+  pointer-events: none;
+  z-index: var(--z-body-shadow);
+}
+
+#root {
+  height: 100%;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   App Container
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--gradient-bg);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  position: relative;
+  border: 1px solid var(--glass-border);
+  -webkit-app-region: no-drag;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Scrollbar — invisible at rest, visible on hover
+   ═══════════════════════════════════════════════════════════════════════ */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(42, 42, 50, 0) transparent;
+}
+
+*:hover {
+  scrollbar-color: #2a2a32 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(42, 42, 50, 0);
+  border-radius: 3px;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background: #2a2a32;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #3a3a44;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Selection
+   ═══════════════════════════════════════════════════════════════════════ */
+
+::selection {
+  background: var(--accent-teal-dim);
+  color: var(--text-heading);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Focus rings — keyboard navigation only
+   ═══════════════════════════════════════════════════════════════════════ */
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="option"]:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--accent-teal-glow);
+  outline-offset: 2px;
+}
+
+button[data-danger="true"]:focus-visible,
+.btn-danger:focus-visible {
+  outline-color: var(--error);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Button press feedback
+   ═══════════════════════════════════════════════════════════════════════ */
+
+button:active:not(:disabled):not(.title-bar-action):not(.window-ctrl-btn) {
+  transform: scale(0.97);
+}
+
+button {
+  transition: transform var(--transition-spring),
+    background 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Opt interactive elements out of drag region
+   ═══════════════════════════════════════════════════════════════════════ */
+
+button,
+input,
+select,
+textarea,
+a,
+label,
+.sidebar,
+.no-drag,
+[onclick],
+[role="button"],
+[role="option"],
+[role="tab"],
+[draggable="true"] {
+  -webkit-app-region: no-drag;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Tabular numerics — all numeric content aligns on digit width
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.tabular-nums,
+.status-bar span,
+.due-chip,
+.task-count,
+.op-count,
+.sync-cursor-value,
+.version-label {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Smooth scroll on scrollable containers
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.sidebar-scroll,
+.task-list-scroll,
+.modal-body,
+.settings-scroll,
+.op-queue-scroll {
+  scroll-behavior: smooth;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Reduced motion — respect user preference
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Keyframe Animations
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Modal / overlay fade-in */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Modal panel scale-in */
+@keyframes modalScaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Toast slide in from right */
+@keyframes toastSlideIn {
+  from { transform: translateX(20px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* Toast slide out to right */
+@keyframes toastSlideOut {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(20px); opacity: 0; }
+}
+
+/* Skeleton loading shimmer */
+@keyframes skeletonShimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Sync status pulse (status bar dot) */
+@keyframes syncPulse {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+/* Sync button spin */
+@keyframes syncSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Sync complete flash */
+@keyframes syncDoneFlash {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.3); text-shadow: 0 0 12px var(--accent-teal-glow); }
+  100% { transform: scale(1); }
+}
+
+/* Sidebar sync pulse (teal wave) */
+@keyframes sidebarSyncPulse {
+  0%, 100% { background: transparent; }
+  50% { background: linear-gradient(90deg, transparent, rgba(0, 212, 170, 0.08), transparent); }
+}
+
+/* Optimistic mutation flash on affected row */
+@keyframes optimisticFlash {
+  0% { background: var(--accent-teal-dim); }
+  100% { background: transparent; }
+}
+
+/* Task completion fade */
+@keyframes taskComplete {
+  0% { opacity: 1; }
+  50% { opacity: 0.6; }
+  100% { opacity: 0.4; }
+}
+
+/* Quick-add confirmation text */
+@keyframes quickAddConfirm {
+  0% { color: var(--text-primary); }
+  20% { color: var(--accent-teal); }
+  100% { color: var(--text-dim); opacity: 0; }
+}

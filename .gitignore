@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+.forge/
+*.backup.*
+.env
+.env.*
+*.tsbuildinfo

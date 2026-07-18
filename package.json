@@ -1,0 +1,45 @@
+{
+  "name": "taskdeck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Premium Google Tasks desktop client for Linux",
+  "main": "./out/main/index.js",
+  "author": "Jason Paul Michaels <jason@jasonpaulmichaels.co>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-sqlite3": "12.11.1",
+    "electron-log": "5.4.4",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "4.2.0",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.2",
+    "@types/better-sqlite3": "7.6.13",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "electron": "43.1.1",
+    "electron-builder": "26.15.3",
+    "electron-vite": "5.0.0",
+    "eslint": "10.7.0",
+    "jsdom": "29.1.1",
+    "typescript": "7.0.2",
+    "typescript-eslint": "8.64.0",
+    "vite": "6.4.3",
+    "vitest": "4.1.10"
+  }
+}
