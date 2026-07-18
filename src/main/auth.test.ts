@@ -5,7 +5,6 @@
  * token refresh, revocation detection, credential management.
  */
 
-/* eslint-disable @typescript-eslint/unbound-method -- vitest mocking requires extracting methods */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';

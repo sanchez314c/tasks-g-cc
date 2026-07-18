@@ -38,7 +38,7 @@ export default tseslint.config(
   },
   {
     ignores: [
-      'dist/**', 'out/**', 'node_modules/**', '.forge/**',
+      'dist/**', 'out/**', 'node_modules/**', '.forge/**', 'coverage/**',
       'electron.vite.config.ts', 'eslint.config.ts', 'vitest.config.ts',
     ],
   },
