@@ -7,5 +7,6 @@ export default defineConfig({
     environmentMatchGlobs: [
       ['src/renderer/**', 'jsdom'],
     ],
+    setupFiles: ['src/renderer/__tests__/setup.ts'],
   },
 });

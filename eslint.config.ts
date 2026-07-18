@@ -28,10 +28,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/__tests__/**', 'src/**/*.test.ts', 'src/**/*.spec.ts'],
+    files: ['src/**/__tests__/**', 'src/**/*.test.ts', 'src/**/*.test.tsx', 'src/**/*.spec.ts', 'src/**/*.spec.tsx'],
     rules: {
       // Test code uses non-null assertions after expect(x).toBeDefined()
       '@typescript-eslint/no-non-null-assertion': 'off',
+      // Test assertions on mock.calls and mock.results trigger this
+      '@typescript-eslint/unbound-method': 'off',
     },
   },
   {
