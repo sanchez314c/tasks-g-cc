@@ -1307,7 +1307,7 @@ describe('SyncEngine', () => {
       expect(ops[0]?.status).toBe('pending');
     });
 
-    it('RateLimitError breaks push drain without quarantine', async () => {
+    it('RateLimitError breaks push drain and honors Retry-After', async () => {
       const { RateLimitError: RLE } = await import('../google-tasks-client.js');
       const listId = seedTaskList(h.db, { google_id: 'glist-1' });
       const taskId = seedTask(h.db, listId, { google_id: 'gt-1', etag: '"e1"' });
@@ -1320,7 +1320,12 @@ describe('SyncEngine', () => {
       await h.engine.syncNow();
 
       const ops = repo.getAllPendingOps(h.db);
-      expect(ops[0]?.status).toBe('pending');
+      // Op is marked failed with next_attempt_at honoring Retry-After (60s + jitter)
+      expect(ops[0]?.status).toBe('failed');
+      expect(ops[0]?.nextAttemptAt).toBeTruthy();
+      // Verify next_attempt_at is at least 60s from now
+      const nextAttempt = new Date(ops[0]?.nextAttemptAt ?? '').getTime();
+      expect(nextAttempt).toBeGreaterThan(Date.now() + 59_000);
     });
 
     it('DELETE 404 treated as converged success', async () => {

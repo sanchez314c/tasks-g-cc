@@ -672,12 +672,15 @@ describe('GoogleTasksClient', () => {
       expect(err.body).toBeNull();
     });
 
-    it('handles non-JSON success body (returns undefined)', async () => {
+    it('handles non-JSON success body (throws PermanentError from validation)', async () => {
       fetchMock.mockResolvedValueOnce(malformedResponse(200));
 
-      // Should not throw -- treats unparseable success as undefined
-      const result = await client.listTaskLists();
-      expect(result).toBeUndefined();
+      // Zod validation rejects unparseable response bodies
+      const err = await client
+        .listTaskLists()
+        .catch((e: unknown) => e) as PermanentError;
+      expect(err).toBeInstanceOf(PermanentError);
+      expect(err.message).toContain('API response validation failed');
     });
 
     it('handles 403 with non-JSON body as PermanentError (not RateLimitError)', async () => {
@@ -754,6 +757,77 @@ describe('GoogleTasksClient', () => {
       const parsed = new URL(url);
       expect(parsed.searchParams.has('showDeleted')).toBe(false);
       expect(parsed.searchParams.has('showHidden')).toBe(false);
+    });
+  });
+
+  // ── Security Enforcement (Skills 12-15) ───────────────────────────────
+
+  describe('security enforcement', () => {
+    it('sends User-Agent header on every request', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, { items: [] }));
+
+      await client.listTaskLists();
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const headers = init.headers as Record<string, string>;
+      expect(headers['User-Agent']).toBe('TaskDeck/0.1.0 (Electron)');
+    });
+
+    it('includes AbortSignal timeout on requests', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, { items: [] }));
+
+      await client.listTaskLists();
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(init.signal).toBeDefined();
+    });
+
+    it('rejects malformed Google Task response via Zod', async () => {
+      // Missing required 'etag' field
+      const badTask = {
+        id: 't1',
+        title: 'Test',
+        status: 'needsAction',
+        position: '0',
+        updated: '2026-01-01T00:00:00Z',
+        // no etag
+      };
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, badTask));
+
+      await expect(
+        client.getTask('list-1', 't1'),
+      ).rejects.toBeInstanceOf(PermanentError);
+    });
+
+    it('rejects malformed Google TaskList response via Zod', async () => {
+      // Missing required 'updated' field
+      const badList = {
+        id: 'tl1',
+        title: 'Test',
+        etag: '"e1"',
+        // no updated
+      };
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, badList));
+
+      await expect(
+        client.createTaskList('Test'),
+      ).rejects.toBeInstanceOf(PermanentError);
+    });
+
+    it('accepts valid Google Task response through Zod', async () => {
+      const validTask = {
+        id: 't1',
+        title: 'Test',
+        status: 'needsAction',
+        position: '00001',
+        etag: '"abc"',
+        updated: '2026-01-01T00:00:00Z',
+      };
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, validTask));
+
+      const result = await client.getTask('list-1', 't1');
+      expect(result.id).toBe('t1');
+      expect(result.etag).toBe('"abc"');
     });
   });
 });

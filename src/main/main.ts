@@ -106,14 +106,32 @@ function installCSP(): void {
 
 // ─── Navigation Denial ──────────────────────────────────────────────────────
 
+/** Allowlisted HTTPS domains for shell.openExternal. */
+const EXTERNAL_URL_ALLOWLIST: ReadonlySet<string> = new Set([
+  'accounts.google.com',
+  'myaccount.google.com',
+  'support.google.com',
+  'console.cloud.google.com',
+]);
+
+/** Check if a URL is safe for shell.openExternal. */
+export function isAllowedExternalUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return false;
+    return EXTERNAL_URL_ALLOWLIST.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function denyNavigation(): void {
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-navigate', (e) => {
       e.preventDefault();
     });
     contents.setWindowOpenHandler(({ url }) => {
-      // Allow opening HTTPS URLs externally
-      if (url.startsWith('https://')) {
+      if (isAllowedExternalUrl(url)) {
         void shell.openExternal(url);
       }
       return { action: 'deny' as const };
@@ -177,9 +195,9 @@ function createMainWindow(): BrowserWindow {
     e.preventDefault();
   });
 
-  // External URLs via shell.openExternal, deny window opens
+  // External URLs via shell.openExternal with domain allowlist
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) {
+    if (isAllowedExternalUrl(url)) {
       void shell.openExternal(url);
     }
     return { action: 'deny' as const };

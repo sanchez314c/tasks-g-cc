@@ -8,7 +8,14 @@
  * Does NOT own persistent retry scheduling -- that is SyncEngine's job.
  */
 
-import { TaskDeckError } from '../shared/ipc-types.js';
+import { z } from 'zod';
+import {
+  TaskDeckError,
+  GoogleTaskSchema,
+  GoogleTaskListSchema,
+  PagedTaskResponseSchema,
+  PagedTaskListResponseSchema,
+} from '../shared/ipc-types.js';
 import type { GoogleTask, GoogleTaskList, PagedResponse } from '../shared/ipc-types.js';
 
 // ─── Error Classes ──────────────────────────────────────────────────────────
@@ -84,6 +91,8 @@ export class StaleCursorError extends ApiError {
 
 const BASE_URL = 'https://tasks.googleapis.com';
 const RETRY_DELAY_MS = 500;
+const FETCH_TIMEOUT_MS = 30_000;
+const USER_AGENT = 'TaskDeck/0.1.0 (Electron)';
 
 // ─── Internal Types ─────────────────────────────────────────────────────────
 
@@ -121,9 +130,14 @@ export class GoogleTasksClient {
     const buildInit = (t: string): RequestInit => {
       const headers: Record<string, string> = {
         Authorization: `Bearer ${t}`,
+        'User-Agent': USER_AGENT,
         ...(opts?.headers ?? {}),
       };
-      const init: RequestInit = { method, headers };
+      const init: RequestInit = {
+        method,
+        headers,
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      };
       if (opts?.body !== undefined) {
         headers['Content-Type'] = 'application/json';
         init.body = JSON.stringify(opts.body);
@@ -265,6 +279,19 @@ export class GoogleTasksClient {
     }
   }
 
+  /** Validate API response data against a Zod schema. */
+  private validateResponse<V>(data: unknown, schema: z.ZodType<V>): V {
+    const result = schema.safeParse(data);
+    if (!result.success) {
+      throw new PermanentError(
+        0,
+        data,
+        `API response validation failed: ${result.error.message}`,
+      );
+    }
+    return result.data;
+  }
+
   private sleep(ms: number): Promise<void> {
     return new Promise(resolve => {
       setTimeout(resolve, ms);
@@ -274,22 +301,24 @@ export class GoogleTasksClient {
   // ── Task Lists (4 endpoints) ──────────────────────────────────────
 
   async listTaskLists(): Promise<PagedResponse<GoogleTaskList>> {
-    return this.request<PagedResponse<GoogleTaskList>>(
+    const raw = await this.request<unknown>(
       'GET',
       '/tasks/v1/users/@me/lists',
     );
+    return this.validateResponse(raw, PagedTaskListResponseSchema);
   }
 
   async createTaskList(title: string): Promise<GoogleTaskList> {
-    return this.request<GoogleTaskList>(
+    const raw = await this.request<unknown>(
       'POST',
       '/tasks/v1/users/@me/lists',
       { body: { title } },
     );
+    return this.validateResponse(raw, GoogleTaskListSchema);
   }
 
   async updateTaskList(id: string, title: string, etag: string): Promise<GoogleTaskList> {
-    return this.request<GoogleTaskList>(
+    const raw = await this.request<unknown>(
       'PATCH',
       `/tasks/v1/users/@me/lists/${id}`,
       {
@@ -297,6 +326,7 @@ export class GoogleTasksClient {
         headers: { 'If-Match': etag },
       },
     );
+    return this.validateResponse(raw, GoogleTaskListSchema);
   }
 
   async deleteTaskList(id: string): Promise<void> {
@@ -338,11 +368,12 @@ export class GoogleTasksClient {
       query.pageToken = opts.pageToken;
     }
 
-    return this.request<PagedResponse<GoogleTask>>(
+    const raw = await this.request<unknown>(
       'GET',
       `/tasks/v1/lists/${taskListId}/tasks`,
       { query },
     );
+    return this.validateResponse(raw, PagedTaskResponseSchema);
   }
 
   async createTask(
@@ -362,11 +393,12 @@ export class GoogleTasksClient {
       requestOpts.query = { parent: task.parent };
     }
 
-    return this.request<GoogleTask>(
+    const raw = await this.request<unknown>(
       'POST',
       `/tasks/v1/lists/${taskListId}/tasks`,
       requestOpts,
     );
+    return this.validateResponse(raw, GoogleTaskSchema);
   }
 
   async updateTask(
@@ -375,7 +407,7 @@ export class GoogleTasksClient {
     fields: Partial<Pick<GoogleTask, 'title' | 'notes' | 'status' | 'due' | 'completed'>>,
     etag: string,
   ): Promise<GoogleTask> {
-    return this.request<GoogleTask>(
+    const raw = await this.request<unknown>(
       'PATCH',
       `/tasks/v1/lists/${taskListId}/tasks/${taskId}`,
       {
@@ -383,6 +415,7 @@ export class GoogleTasksClient {
         headers: { 'If-Match': etag },
       },
     );
+    return this.validateResponse(raw, GoogleTaskSchema);
   }
 
   async deleteTask(taskListId: string, taskId: string): Promise<void> {
@@ -416,11 +449,12 @@ export class GoogleTasksClient {
       requestOpts.query = query;
     }
 
-    return this.request<GoogleTask>(
+    const raw = await this.request<unknown>(
       'POST',
       `/tasks/v1/lists/${taskListId}/tasks/${taskId}/move`,
       requestOpts,
     );
+    return this.validateResponse(raw, GoogleTaskSchema);
   }
 
   async clearCompletedTasks(taskListId: string): Promise<void> {
@@ -431,9 +465,10 @@ export class GoogleTasksClient {
   }
 
   async getTask(taskListId: string, taskId: string): Promise<GoogleTask> {
-    return this.request<GoogleTask>(
+    const raw = await this.request<unknown>(
       'GET',
       `/tasks/v1/lists/${taskListId}/tasks/${taskId}`,
     );
+    return this.validateResponse(raw, GoogleTaskSchema);
   }
 }

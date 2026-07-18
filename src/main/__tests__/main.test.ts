@@ -6,7 +6,7 @@ vi.mock('electron', () => ({
   app: {
     requestSingleInstanceLock: vi.fn(() => true),
     setName: vi.fn(),
-    whenReady: vi.fn(() => new Promise<void>(() => {})), // never resolves
+    whenReady: vi.fn(() => new Promise<void>((_resolve) => { /* never resolves */ })),
     on: vi.fn(),
     commandLine: { appendSwitch: vi.fn() },
     quit: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock('electron', () => ({
 
 // ─── Imports (after mock) ───────────────────────────────────────────────────
 
-import { buildCSPHeader, parseWindowBounds } from '../main.js';
+import { buildCSPHeader, parseWindowBounds, isAllowedExternalUrl } from '../main.js';
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
@@ -80,6 +80,52 @@ describe('main.ts pure functions', () => {
       );
       expect(result.bounds).toEqual(bounds);
       expect(result.maximized).toBe(true);
+    });
+  });
+
+  describe('isAllowedExternalUrl', () => {
+    it('allows Google accounts URLs', () => {
+      expect(isAllowedExternalUrl('https://accounts.google.com/o/oauth2/v2/auth?foo=bar')).toBe(true);
+    });
+
+    it('allows Google myaccount URLs', () => {
+      expect(isAllowedExternalUrl('https://myaccount.google.com/permissions')).toBe(true);
+    });
+
+    it('allows Google support URLs', () => {
+      expect(isAllowedExternalUrl('https://support.google.com/tasks')).toBe(true);
+    });
+
+    it('allows Google Cloud console URLs', () => {
+      expect(isAllowedExternalUrl('https://console.cloud.google.com/apis')).toBe(true);
+    });
+
+    it('rejects arbitrary HTTPS URLs', () => {
+      expect(isAllowedExternalUrl('https://evil.example.com')).toBe(false);
+    });
+
+    it('rejects HTTP URLs even on allowlisted domains', () => {
+      expect(isAllowedExternalUrl('http://accounts.google.com')).toBe(false);
+    });
+
+    it('rejects javascript: URLs', () => {
+      expect(isAllowedExternalUrl('javascript:alert(1)')).toBe(false);
+    });
+
+    it('rejects file: URLs', () => {
+      expect(isAllowedExternalUrl('file:///etc/passwd')).toBe(false);
+    });
+
+    it('rejects empty string', () => {
+      expect(isAllowedExternalUrl('')).toBe(false);
+    });
+
+    it('rejects malformed URLs', () => {
+      expect(isAllowedExternalUrl('not-a-url')).toBe(false);
+    });
+
+    it('rejects subdomain spoofing', () => {
+      expect(isAllowedExternalUrl('https://accounts.google.com.evil.com')).toBe(false);
     });
   });
 });

@@ -398,33 +398,54 @@ INSERT INTO settings (key, value) VALUES
     ('global_hotkey', '"CommandOrControl+Shift+T"');
 ` as const;
 
-// ─── Google Tasks API Types (for main process) ─────────────────────────────
+// ─── Google Tasks API Schemas (for main process) ────────────────────────────
 
-export interface GoogleTaskList {
-  id: string;
-  title: string;
-  etag: string;
-  updated: string;
-}
+export const GoogleTaskListSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  etag: z.string(),
+  updated: z.string(),
+  kind: z.string().optional(),
+  selfLink: z.string().optional(),
+});
+export type GoogleTaskList = z.infer<typeof GoogleTaskListSchema>;
 
-export interface GoogleTask {
-  id: string;
-  title: string;
-  notes?: string;
-  status: 'needsAction' | 'completed';
-  due?: string;
-  completed?: string;
-  parent?: string;
-  position: string;
-  etag: string;
-  updated: string;
-  hidden?: boolean;
-  deleted?: boolean;
-}
+export const GoogleTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  notes: z.string().optional(),
+  status: z.enum(['needsAction', 'completed']),
+  due: z.string().optional(),
+  completed: z.string().optional(),
+  parent: z.string().optional(),
+  position: z.string(),
+  etag: z.string(),
+  updated: z.string(),
+  hidden: z.boolean().optional(),
+  deleted: z.boolean().optional(),
+  kind: z.string().optional(),
+  selfLink: z.string().optional(),
+  links: z.array(z.unknown()).optional(),
+});
+export type GoogleTask = z.infer<typeof GoogleTaskSchema>;
+
+export const PagedTaskListResponseSchema = z.object({
+  items: z.array(GoogleTaskListSchema).optional(),
+  nextPageToken: z.string().optional(),
+  kind: z.string().optional(),
+  etag: z.string().optional(),
+});
+
+export const PagedTaskResponseSchema = z.object({
+  items: z.array(GoogleTaskSchema).optional(),
+  nextPageToken: z.string().optional(),
+  kind: z.string().optional(),
+  etag: z.string().optional(),
+});
 
 export interface PagedResponse<T> {
-  items?: T[];
-  nextPageToken?: string;
+  items?: T[] | undefined;
+  nextPageToken?: string | undefined;
 }
 
 // ─── Preload API Shape (for renderer type safety) ───────────────────────────

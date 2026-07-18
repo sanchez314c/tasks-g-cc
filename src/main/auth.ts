@@ -17,9 +17,28 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+import { z } from 'zod';
 import { TaskDeckError } from '../shared/ipc-types.js';
 import type { AuthState } from '../shared/ipc-types.js';
 import type { EventBus } from './event-bus.js';
+
+// ─── Zod Schemas for Token Responses ───────────────────────────────────────
+
+const TokenResponseSchema = z.object({
+  access_token: z.string(),
+  expires_in: z.number(),
+  refresh_token: z.string().optional(),
+  token_type: z.string().optional(),
+  scope: z.string().optional(),
+});
+
+const TokenExchangeResponseSchema = z.object({
+  access_token: z.string(),
+  refresh_token: z.string(),
+  expires_in: z.number(),
+  token_type: z.string().optional(),
+  scope: z.string().optional(),
+});
 
 // ─── Auth Error Classes ─────────────────────────────────────────────────────
 
@@ -114,6 +133,7 @@ const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 const TOKEN_EXPIRY_BUFFER_MS = 60_000;
+const FETCH_TIMEOUT_MS = 30_000;
 
 // ─── AuthManager ────────────────────────────────────────────────────────────
 
@@ -353,6 +373,7 @@ export class AuthManager {
           refresh_token: refreshToken,
           grant_type: 'refresh_token',
         }),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
@@ -382,7 +403,14 @@ export class AuthManager {
     }
 
     const dataRaw: unknown = await response.json();
-    const data = dataRaw as { access_token: string; expires_in: number; refresh_token?: string };
+    const parsed = TokenResponseSchema.safeParse(dataRaw);
+    if (!parsed.success) {
+      const message = `Invalid token response: ${parsed.error.message}`;
+      this.state = { status: 'network_error', message };
+      this.bus.emit('auth:state-changed', this.state);
+      throw new TaskDeckError(message, 'INVALID_TOKEN_RESPONSE', true);
+    }
+    const data = parsed.data;
 
     this.tokenEnvelope = {
       accessToken: data.access_token,
@@ -481,6 +509,7 @@ export class AuthManager {
         grant_type: 'authorization_code',
         code_verifier: codeVerifier,
       }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -489,7 +518,11 @@ export class AuthManager {
     }
 
     const dataRaw: unknown = await response.json();
-    const data = dataRaw as { access_token: string; refresh_token: string; expires_in: number };
+    const parsed = TokenExchangeResponseSchema.safeParse(dataRaw);
+    if (!parsed.success) {
+      throw new Error(`Invalid token exchange response: ${parsed.error.message}`);
+    }
+    const data = parsed.data;
 
     return {
       accessToken: data.access_token,

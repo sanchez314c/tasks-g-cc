@@ -291,7 +291,12 @@ export class SyncEngine {
         }
 
         if (err instanceof RateLimitError) {
-          this.repo.markOpPending(this.db, op.id);
+          // Honor Retry-After if provided; otherwise use standard backoff
+          const nextAttempt = this.computeNextAttempt(
+            op.attempts,
+            err.retryAfter ?? undefined,
+          );
+          this.repo.markOpFailed(this.db, op.id, err.message, nextAttempt);
           break; // stop drain, resume next cycle
         }
 
@@ -365,6 +370,10 @@ export class SyncEngine {
         return this.executeUncomplete(op);
       case 'CLEAR_COMPLETED':
         return this.executeClearCompleted(op);
+      default: {
+        const _exhaustive: never = op.opType;
+        throw new Error(`Unknown op type: ${String(_exhaustive)}`);
+      }
     }
   }
 
@@ -845,10 +854,17 @@ export class SyncEngine {
     return result;
   }
 
-  private computeNextAttempt(currentAttempts: number): string {
+  private computeNextAttempt(currentAttempts: number, retryAfterSec?: number): string {
+    if (retryAfterSec !== undefined && retryAfterSec > 0) {
+      // Honor server-specified Retry-After with jitter
+      const jitterMs = Math.floor(Math.random() * 1000);
+      return new Date(Date.now() + retryAfterSec * 1000 + jitterMs).toISOString();
+    }
     const baseMs = 1000;
     const backoffMs = Math.min(baseMs * Math.pow(2, currentAttempts), 60_000);
-    return new Date(Date.now() + backoffMs).toISOString();
+    // Add jitter: +/- 25% of backoff
+    const jitterMs = Math.floor(backoffMs * 0.25 * (Math.random() * 2 - 1));
+    return new Date(Date.now() + backoffMs + jitterMs).toISOString();
   }
 
   private getPollIntervalMs(): number {
