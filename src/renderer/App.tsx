@@ -18,11 +18,13 @@ import { useAuth, useTasks, useSyncStatus } from './state/hooks';
 import { ListView } from './views/ListView';
 import { TodayView } from './views/TodayView';
 import { UpcomingView } from './views/UpcomingView';
+import { SettingsView } from './views/SettingsView';
+import { OpQueueInspector } from './views/OpQueueInspector';
 import type { Conflict } from '../shared/ipc-types';
 
 // ─── Title Bar ─────────────────────────────────────────────────────────────
 
-function TitleBar({ onAboutClick }: { onAboutClick: () => void }): ReactNode {
+function TitleBar({ onAboutClick, onSettingsClick }: { onAboutClick: () => void; onSettingsClick: () => void }): ReactNode {
   const handleMinimize = useCallback(() => { void window.taskdeck.windowMinimize(); }, []);
   const handleMaximize = useCallback(() => { void window.taskdeck.windowMaximize(); }, []);
   const handleClose = useCallback(() => { void window.taskdeck.windowClose(); }, []);
@@ -39,6 +41,14 @@ function TitleBar({ onAboutClick }: { onAboutClick: () => void }): ReactNode {
           data-testid="about-btn"
         >
           &#9432;
+        </button>
+        <button
+          className="title-bar-action settings-btn"
+          onClick={onSettingsClick}
+          aria-label="Settings"
+          data-testid="settings-btn"
+        >
+          &#9881;
         </button>
       </div>
       <div className="title-bar-right">
@@ -318,6 +328,8 @@ function AppContent(): ReactNode {
   const { authState } = useAuth();
   const { currentView, setView } = useTasks();
   const [showAbout, setShowAbout] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showInspector, setShowInspector] = useState(false);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const conflictCleanupRef = useRef<(() => void) | null>(null);
 
@@ -330,6 +342,8 @@ function AppContent(): ReactNode {
       // Escape: close modals
       if (e.key === 'Escape') {
         setShowAbout(false);
+        setShowSettings(false);
+        setShowInspector(false);
         return;
       }
 
@@ -352,6 +366,11 @@ function AppContent(): ReactNode {
         case '3': {
           e.preventDefault();
           setView('upcoming');
+          break;
+        }
+        case ',': {
+          e.preventDefault();
+          setShowSettings(true);
           break;
         }
       }
@@ -396,7 +415,7 @@ function AppContent(): ReactNode {
   if (authState.status === 'network_error') {
     return (
       <div className="app-container" data-testid="app-container">
-        <TitleBar onAboutClick={() => { setShowAbout(true); }} />
+        <TitleBar onAboutClick={() => { setShowAbout(true); }} onSettingsClick={() => { setShowSettings(true); }} />
         <div className="app-error-state">
           <p className="error-text">Network error: {authState.message}</p>
           <p className="error-hint">Check your connection and try again</p>
@@ -417,7 +436,7 @@ function AppContent(): ReactNode {
 
   return (
     <div className="app-container" data-testid="app-container">
-      <TitleBar onAboutClick={() => { setShowAbout(true); }} />
+      <TitleBar onAboutClick={() => { setShowAbout(true); }} onSettingsClick={() => { setShowSettings(true); }} />
 
       <div className="app-body" data-testid="app-body">
         <div className="sidebar" data-testid="sidebar">
@@ -432,8 +451,14 @@ function AppContent(): ReactNode {
       </div>
 
       <div className="status-bar" data-testid="status-bar">
-        <SyncStatusDisplay />
+        <SyncStatusDisplay onPendingClick={() => { setShowInspector(true); }} />
       </div>
+
+      {/* Settings modal */}
+      {showSettings && <SettingsView onClose={() => { setShowSettings(false); }} />}
+
+      {/* Op-queue inspector */}
+      {showInspector && <OpQueueInspector onClose={() => { setShowInspector(false); }} />}
 
       {/* About modal */}
       {showAbout && <AboutModal onClose={() => { setShowAbout(false); }} />}
@@ -458,7 +483,7 @@ function AppContent(): ReactNode {
 
 // ─── Sync Status Display (bottom bar content) ─────────────────────────────
 
-function SyncStatusDisplay(): ReactNode {
+function SyncStatusDisplay({ onPendingClick }: { onPendingClick: () => void }): ReactNode {
   const { syncStatus } = useSyncStatus();
 
   const dotClass =
@@ -484,9 +509,14 @@ function SyncStatusDisplay(): ReactNode {
       <span className={dotClass} data-testid="sync-dot" />
       <span className="status-text" data-testid="status-text">{statusText}</span>
       {syncStatus.pendingCount > 0 && (
-        <span className="op-count" data-testid="op-count">
+        <button
+          className="op-count op-count--clickable"
+          onClick={onPendingClick}
+          data-testid="op-count"
+          aria-label="Open operation queue"
+        >
           {syncStatus.pendingCount} pending
-        </span>
+        </button>
       )}
     </>
   );
