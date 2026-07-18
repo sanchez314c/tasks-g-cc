@@ -2,8 +2,10 @@
  * src/main/google-tasks-client.ts
  *
  * Google Tasks REST API client. Wraps all 11 endpoints with auth header
- * injection, single immediate retry for 5xx/network errors, 403 reason
- * inspection, and DELETE 404 = success semantics.
+ * injection, single immediate retry for 5xx/network errors, 401 token
+ * refresh retry, 403 reason inspection, and DELETE 404 = success semantics.
+ *
+ * Does NOT own persistent retry scheduling -- that is SyncEngine's job.
  */
 
 import { TaskDeckError } from '../shared/ipc-types.js';
@@ -78,6 +80,19 @@ export class StaleCursorError extends ApiError {
   }
 }
 
+// ─── Constants ──────────────────────────────────────────────────────────────
+
+const BASE_URL = 'https://tasks.googleapis.com';
+const RETRY_DELAY_MS = 500;
+
+// ─── Internal Types ─────────────────────────────────────────────────────────
+
+interface RequestOptions {
+  body?: Record<string, unknown>;
+  headers?: Record<string, string>;
+  query?: Record<string, string>;
+}
+
 // ─── Client ─────────────────────────────────────────────────────────────────
 
 export class GoogleTasksClient {
@@ -85,32 +100,221 @@ export class GoogleTasksClient {
 
   constructor(getAccessToken: () => Promise<string>) {
     this.getAccessToken = getAccessToken;
-    void this.getAccessToken; // Read to satisfy noUnusedLocals; used by methods when implemented
+  }
+
+  // ── Internal: authenticated request with retry ──────────────────────
+
+  private async request<T>(
+    method: string,
+    path: string,
+    opts?: RequestOptions,
+  ): Promise<T> {
+    const url = new URL(path, BASE_URL);
+    if (opts?.query !== undefined) {
+      for (const [key, value] of Object.entries(opts.query)) {
+        url.searchParams.set(key, value);
+      }
+    }
+
+    let token = await this.getAccessToken();
+
+    const buildInit = (t: string): RequestInit => {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${t}`,
+        ...(opts?.headers ?? {}),
+      };
+      const init: RequestInit = { method, headers };
+      if (opts?.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        init.body = JSON.stringify(opts.body);
+      }
+      return init;
+    };
+
+    let response: Response;
+
+    // Step 1: First fetch with network-error retry (500ms delay)
+    try {
+      response = await fetch(url.toString(), buildInit(token));
+    } catch {
+      await this.sleep(RETRY_DELAY_MS);
+      try {
+        response = await fetch(url.toString(), buildInit(token));
+      } catch (retryErr: unknown) {
+        throw new TransientError(0, { message: String(retryErr) });
+      }
+    }
+
+    // Step 2: 401 -- re-fetch token (triggers AuthManager refresh), retry once
+    if (response.status === 401) {
+      token = await this.getAccessToken();
+      try {
+        response = await fetch(url.toString(), buildInit(token));
+      } catch (err: unknown) {
+        throw new TransientError(0, { message: String(err) });
+      }
+      if (response.status === 401) {
+        throw new AuthError(401, await this.safeJson(response));
+      }
+    }
+
+    // Step 3: 5xx -- retry once after 500ms delay
+    if (response.status >= 500) {
+      await this.sleep(RETRY_DELAY_MS);
+      try {
+        response = await fetch(url.toString(), buildInit(token));
+      } catch (err: unknown) {
+        throw new TransientError(0, { message: String(err) });
+      }
+      if (response.status >= 500) {
+        throw new TransientError(response.status, await this.safeJson(response));
+      }
+    }
+
+    // Step 4: Success
+    if (response.ok) {
+      if (response.status === 204) {
+        return undefined as unknown as T;
+      }
+      try {
+        const data: unknown = await response.json();
+        return data as T;
+      } catch {
+        return undefined as unknown as T;
+      }
+    }
+
+    // Step 5: Classify remaining error
+    const body = await this.safeJson(response);
+    return this.classifyError(response, body);
+  }
+
+  // ── Error classification ────────────────────────────────────────────
+
+  private classifyError(response: Response, body: unknown): never {
+    switch (response.status) {
+      case 400:
+        throw new PermanentError(400, body);
+      case 403: {
+        const reason = this.extractErrorReason(body);
+        if (reason === 'rateLimitExceeded' || reason === 'userRateLimitExceeded') {
+          throw new RateLimitError(403, body, null);
+        }
+        throw new PermanentError(403, body);
+      }
+      case 404:
+        throw new PermanentError(404, body, 'Not found');
+      case 410:
+        throw new StaleCursorError(body);
+      case 412:
+        throw new ConflictError(412, body);
+      case 429: {
+        const header = response.headers.get('Retry-After');
+        let retryAfter: number | null = null;
+        if (header !== null) {
+          const parsed = parseInt(header, 10);
+          if (!Number.isNaN(parsed)) {
+            retryAfter = parsed;
+          }
+        }
+        throw new RateLimitError(429, body, retryAfter);
+      }
+      default:
+        throw new ApiError(
+          `Unexpected HTTP ${String(response.status)}`,
+          response.status,
+          body,
+        );
+    }
+  }
+
+  /**
+   * Extract Google API error reason from the standard error body shape:
+   * { error: { errors: [{ reason: "rateLimitExceeded", ... }] } }
+   */
+  private extractErrorReason(body: unknown): string | undefined {
+    if (body === null || body === undefined || typeof body !== 'object') {
+      return undefined;
+    }
+    const bodyRecord = body as Record<string, unknown>;
+    const errorObj = bodyRecord.error;
+    if (errorObj === null || errorObj === undefined || typeof errorObj !== 'object') {
+      return undefined;
+    }
+    const errorRecord = errorObj as Record<string, unknown>;
+    const errorsArr = errorRecord.errors;
+    if (!Array.isArray(errorsArr) || errorsArr.length === 0) {
+      return undefined;
+    }
+    const first: unknown = errorsArr[0];
+    if (first === null || first === undefined || typeof first !== 'object') {
+      return undefined;
+    }
+    const firstRecord = first as Record<string, unknown>;
+    const reason = firstRecord.reason;
+    return typeof reason === 'string' ? reason : undefined;
+  }
+
+  /** Parse JSON from a response, returning null if the body is unparseable. */
+  private async safeJson(response: Response): Promise<unknown> {
+    try {
+      const data: unknown = await response.json();
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => {
+      setTimeout(resolve, ms);
+    });
   }
 
   // ── Task Lists (4 endpoints) ──────────────────────────────────────
 
-  listTaskLists(): Promise<PagedResponse<GoogleTaskList>> {
-    throw new Error('NotImplemented: GoogleTasksClient.listTaskLists -- Skill 11');
+  async listTaskLists(): Promise<PagedResponse<GoogleTaskList>> {
+    return this.request<PagedResponse<GoogleTaskList>>(
+      'GET',
+      '/tasks/v1/users/@me/lists',
+    );
   }
 
-  createTaskList(_title: string): Promise<GoogleTaskList> {
-    throw new Error('NotImplemented: GoogleTasksClient.createTaskList -- Skill 11');
+  async createTaskList(title: string): Promise<GoogleTaskList> {
+    return this.request<GoogleTaskList>(
+      'POST',
+      '/tasks/v1/users/@me/lists',
+      { body: { title } },
+    );
   }
 
-  updateTaskList(_id: string, _title: string, _etag: string): Promise<GoogleTaskList> {
-    throw new Error('NotImplemented: GoogleTasksClient.updateTaskList -- Skill 11');
+  async updateTaskList(id: string, title: string, etag: string): Promise<GoogleTaskList> {
+    return this.request<GoogleTaskList>(
+      'PATCH',
+      `/tasks/v1/users/@me/lists/${id}`,
+      {
+        body: { title },
+        headers: { 'If-Match': etag },
+      },
+    );
   }
 
-  deleteTaskList(_id: string): Promise<void> {
-    throw new Error('NotImplemented: GoogleTasksClient.deleteTaskList -- Skill 11');
+  async deleteTaskList(id: string): Promise<void> {
+    try {
+      await this.request<undefined>('DELETE', `/tasks/v1/users/@me/lists/${id}`);
+    } catch (err: unknown) {
+      if (err instanceof PermanentError && err.status === 404) {
+        return; // Converged state -- resource already gone
+      }
+      throw err;
+    }
   }
 
   // ── Tasks (7 endpoints) ───────────────────────────────────────────
 
-  listTasks(
-    _taskListId: string,
-    _opts?: {
+  async listTasks(
+    taskListId: string,
+    opts?: {
       updatedMin?: string;
       showDeleted?: boolean;
       showHidden?: boolean;
@@ -118,42 +322,118 @@ export class GoogleTasksClient {
       maxResults?: number;
     },
   ): Promise<PagedResponse<GoogleTask>> {
-    throw new Error('NotImplemented: GoogleTasksClient.listTasks -- Skill 11');
+    const query: Record<string, string> = {
+      maxResults: String(opts?.maxResults ?? 100),
+    };
+    if (opts?.updatedMin !== undefined) {
+      query.updatedMin = opts.updatedMin;
+    }
+    if (opts?.showDeleted === true) {
+      query.showDeleted = 'true';
+    }
+    if (opts?.showHidden === true) {
+      query.showHidden = 'true';
+    }
+    if (opts?.pageToken !== undefined) {
+      query.pageToken = opts.pageToken;
+    }
+
+    return this.request<PagedResponse<GoogleTask>>(
+      'GET',
+      `/tasks/v1/lists/${taskListId}/tasks`,
+      { query },
+    );
   }
 
-  createTask(
-    _taskListId: string,
-    _task: { title: string; notes?: string; due?: string; parent?: string },
+  async createTask(
+    taskListId: string,
+    task: { title: string; notes?: string; due?: string; parent?: string },
   ): Promise<GoogleTask> {
-    throw new Error('NotImplemented: GoogleTasksClient.createTask -- Skill 11');
+    const body: Record<string, unknown> = { title: task.title };
+    if (task.notes !== undefined) {
+      body.notes = task.notes;
+    }
+    if (task.due !== undefined) {
+      body.due = task.due;
+    }
+
+    const requestOpts: RequestOptions = { body };
+    if (task.parent !== undefined) {
+      requestOpts.query = { parent: task.parent };
+    }
+
+    return this.request<GoogleTask>(
+      'POST',
+      `/tasks/v1/lists/${taskListId}/tasks`,
+      requestOpts,
+    );
   }
 
-  updateTask(
-    _taskListId: string,
-    _taskId: string,
-    _fields: Partial<Pick<GoogleTask, 'title' | 'notes' | 'status' | 'due' | 'completed'>>,
-    _etag: string,
+  async updateTask(
+    taskListId: string,
+    taskId: string,
+    fields: Partial<Pick<GoogleTask, 'title' | 'notes' | 'status' | 'due' | 'completed'>>,
+    etag: string,
   ): Promise<GoogleTask> {
-    throw new Error('NotImplemented: GoogleTasksClient.updateTask -- Skill 11');
+    return this.request<GoogleTask>(
+      'PATCH',
+      `/tasks/v1/lists/${taskListId}/tasks/${taskId}`,
+      {
+        body: fields,
+        headers: { 'If-Match': etag },
+      },
+    );
   }
 
-  deleteTask(_taskListId: string, _taskId: string): Promise<void> {
-    throw new Error('NotImplemented: GoogleTasksClient.deleteTask -- Skill 11');
+  async deleteTask(taskListId: string, taskId: string): Promise<void> {
+    try {
+      await this.request<undefined>(
+        'DELETE',
+        `/tasks/v1/lists/${taskListId}/tasks/${taskId}`,
+      );
+    } catch (err: unknown) {
+      if (err instanceof PermanentError && err.status === 404) {
+        return; // Converged state -- resource already gone
+      }
+      throw err;
+    }
   }
 
-  moveTask(
-    _taskListId: string,
-    _taskId: string,
-    _opts?: { parent?: string; previous?: string },
+  async moveTask(
+    taskListId: string,
+    taskId: string,
+    opts?: { parent?: string; previous?: string },
   ): Promise<GoogleTask> {
-    throw new Error('NotImplemented: GoogleTasksClient.moveTask -- Skill 11');
+    const requestOpts: RequestOptions = {};
+    const query: Record<string, string> = {};
+    if (opts?.parent !== undefined) {
+      query.parent = opts.parent;
+    }
+    if (opts?.previous !== undefined) {
+      query.previous = opts.previous;
+    }
+    if (Object.keys(query).length > 0) {
+      requestOpts.query = query;
+    }
+
+    return this.request<GoogleTask>(
+      'POST',
+      `/tasks/v1/lists/${taskListId}/tasks/${taskId}/move`,
+      requestOpts,
+    );
   }
 
-  clearCompletedTasks(_taskListId: string): Promise<void> {
-    throw new Error('NotImplemented: GoogleTasksClient.clearCompletedTasks -- Skill 11');
+  async clearCompletedTasks(taskListId: string): Promise<void> {
+    await this.request<undefined>(
+      'POST',
+      `/tasks/v1/lists/${taskListId}/clear`,
+    );
   }
 
-  getTask(_taskListId: string, _taskId: string): Promise<GoogleTask> {
-    throw new Error('NotImplemented: GoogleTasksClient.getTask -- Skill 11');
+  async getTask(taskListId: string, taskId: string): Promise<GoogleTask> {
+    return this.request<GoogleTask>(
+      'GET',
+      `/tasks/v1/lists/${taskListId}/tasks/${taskId}`,
+    );
   }
 }
