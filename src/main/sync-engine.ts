@@ -8,7 +8,6 @@
  */
 
 import type Database from 'better-sqlite3';
-import { TaskDeckError } from '../shared/ipc-types.js';
 import type { GoogleTask, GoogleTaskList, PendingOp, SyncStatus, TaskList } from '../shared/ipc-types.js';
 import type { AuthManager } from './auth.js';
 import type { EventBus } from './event-bus.js';
@@ -23,18 +22,9 @@ import {
 import type { GoogleTasksClient } from './google-tasks-client.js';
 import type * as repo from './repository.js';
 
-// ─── Sync Error Classes ─────────────────────────────────────────────────────
-
-export class OpQuarantinedError extends TaskDeckError {
-  constructor(opId: string, reason: string) {
-    super(`Operation ${opId} quarantined: ${reason}`, 'OP_QUARANTINED', false);
-    this.name = 'OpQuarantinedError';
-  }
-}
-
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export type SyncState = 'idle' | 'pushing' | 'pulling';
+type SyncState = 'idle' | 'pushing' | 'pulling';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 

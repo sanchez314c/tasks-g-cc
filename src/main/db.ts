@@ -18,20 +18,6 @@ export class DatabaseError extends TaskDeckError {
   }
 }
 
-export class DatabaseCorruptionError extends DatabaseError {
-  constructor() {
-    super('Database integrity check failed', 'DB_CORRUPT');
-    this.name = 'DatabaseCorruptionError';
-  }
-}
-
-export class DatabaseFullError extends DatabaseError {
-  constructor() {
-    super('Database disk full (SQLITE_FULL)', 'DB_FULL');
-    this.name = 'DatabaseFullError';
-  }
-}
-
 // ─── Migration Registry ─────────────────────────────────────────────────────
 
 const migrations: ((db: Database.Database) => void)[] = [

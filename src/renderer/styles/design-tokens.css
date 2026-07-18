@@ -325,9 +325,7 @@ label,
 .tabular-nums,
 .status-bar span,
 .due-chip,
-.task-count,
 .op-count,
-.sync-cursor-value,
 .version-label {
   font-variant-numeric: tabular-nums;
 }
@@ -336,11 +334,8 @@ label,
    Smooth scroll on scrollable containers
    ═══════════════════════════════════════════════════════════════════════ */
 
-.sidebar-scroll,
 .task-list-scroll,
-.modal-body,
-.settings-scroll,
-.op-queue-scroll {
+.modal-body {
   scroll-behavior: smooth;
 }
 
@@ -384,12 +379,6 @@ label,
 @keyframes toastSlideOut {
   from { transform: translateX(0); opacity: 1; }
   to { transform: translateX(20px); opacity: 0; }
-}
-
-/* Skeleton loading shimmer */
-@keyframes skeletonShimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
 }
 
 /* Sync status pulse (status bar dot) */
