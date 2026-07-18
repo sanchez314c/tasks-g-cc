@@ -468,4 +468,174 @@ describe('TaskContext', () => {
 
     expect(result.current.currentView).toBe('today');
   });
+
+  it('updateTask optimistically updates title then confirms with server', async () => {
+    const updated = makeTask({ id: 'task-1', listId: 'list-1', title: 'Buy bread' });
+    vi.mocked(mockApi.updateTask).mockResolvedValue(updated);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(1);
+      expect(result.current.tasks[0]?.title).toBe('Buy milk');
+    });
+
+    await act(async () => {
+      const res = await result.current.updateTask({ id: 'task-1', title: 'Buy bread' });
+      expect(res.title).toBe('Buy bread');
+    });
+
+    expect(result.current.tasks[0]?.title).toBe('Buy bread');
+    expect(mockApi.updateTask).toHaveBeenCalledWith({ id: 'task-1', title: 'Buy bread' });
+  });
+
+  it('moveTask calls IPC and updates state with server result', async () => {
+    const moved = makeTask({ id: 'task-1', listId: 'list-1', title: 'Buy milk', parent: 'parent-1' });
+    vi.mocked(mockApi.moveTask).mockResolvedValue(moved);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(1);
+    });
+
+    await act(async () => {
+      const res = await result.current.moveTask({ id: 'task-1', parent: 'parent-1' });
+      expect(res.parent).toBe('parent-1');
+    });
+
+    expect(result.current.tasks[0]?.parent).toBe('parent-1');
+    expect(mockApi.moveTask).toHaveBeenCalledWith({ id: 'task-1', parent: 'parent-1' });
+  });
+
+  it('createTaskList adds new list to taskLists', async () => {
+    const newList = makeTaskList({ id: 'list-new', title: 'Shopping' });
+    vi.mocked(mockApi.createTaskList).mockResolvedValue(newList);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.taskLists).toHaveLength(1);
+    });
+
+    await act(async () => {
+      const res = await result.current.createTaskList('Shopping');
+      expect(res.title).toBe('Shopping');
+    });
+
+    expect(result.current.taskLists).toHaveLength(2);
+    expect(result.current.taskLists[1]?.title).toBe('Shopping');
+    expect(mockApi.createTaskList).toHaveBeenCalledWith({ title: 'Shopping' });
+  });
+
+  it('updateTaskList updates title in taskLists', async () => {
+    const updated = makeTaskList({ id: 'list-1', title: 'Work Updated' });
+    vi.mocked(mockApi.updateTaskList).mockResolvedValue(updated);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.taskLists).toHaveLength(1);
+      expect(result.current.taskLists[0]?.title).toBe('Work');
+    });
+
+    await act(async () => {
+      const res = await result.current.updateTaskList('list-1', 'Work Updated');
+      expect(res.title).toBe('Work Updated');
+    });
+
+    expect(result.current.taskLists[0]?.title).toBe('Work Updated');
+    expect(mockApi.updateTaskList).toHaveBeenCalledWith({ id: 'list-1', title: 'Work Updated' });
+  });
+
+  it('deleteTaskList removes list and selects next available', async () => {
+    const list2 = makeTaskList({ id: 'list-2', title: 'Personal' });
+    vi.mocked(mockApi.listTaskLists).mockResolvedValue([list1, list2]);
+    vi.mocked(mockApi.listTasks).mockResolvedValue([]);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.taskLists).toHaveLength(2);
+      expect(result.current.selectedListId).toBe('list-1');
+    });
+
+    await act(async () => {
+      await result.current.deleteTaskList('list-1');
+    });
+
+    expect(result.current.taskLists).toHaveLength(1);
+    expect(result.current.taskLists[0]?.id).toBe('list-2');
+    expect(result.current.selectedListId).toBe('list-2');
+    expect(mockApi.deleteTaskList).toHaveBeenCalledWith({ id: 'list-1' });
+  });
+
+  it('clearCompleted removes completed tasks from specified list', async () => {
+    const completedTask = makeTask({
+      id: 'task-c', listId: 'list-1', title: 'Done stuff', status: 'completed',
+    });
+    vi.mocked(mockApi.listTasks).mockResolvedValue([task1, completedTask]);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(2);
+    });
+
+    await act(async () => {
+      await result.current.clearCompleted('list-1');
+    });
+
+    expect(result.current.tasks).toHaveLength(1);
+    expect(result.current.tasks[0]?.id).toBe('task-1');
+    expect(mockApi.clearCompleted).toHaveBeenCalledWith({ id: 'list-1' });
+  });
+
+  it('undoDelete restores deleted task to state', async () => {
+    const restoredTask = makeTask({ id: 'task-del', listId: 'list-1', title: 'Restored Task' });
+    vi.mocked(mockApi.undoDelete).mockResolvedValue(restoredTask);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(1);
+    });
+
+    await act(async () => {
+      result.current.undoDelete('task-del', 'op-123');
+    });
+
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(2);
+      expect(result.current.tasks.some((t) => t.id === 'task-del')).toBe(true);
+    });
+
+    expect(mockApi.undoDelete).toHaveBeenCalledWith({ taskId: 'task-del', opId: 'op-123' });
+  });
+
+  it('selectList changes selectedListId and sets view to list', async () => {
+    const list2 = makeTaskList({ id: 'list-2', title: 'Personal' });
+    vi.mocked(mockApi.listTaskLists).mockResolvedValue([list1, list2]);
+    vi.mocked(mockApi.listTasks).mockResolvedValue([]);
+
+    const { result } = renderHook(() => useTasks(), { wrapper: AllProviders });
+
+    await waitFor(() => {
+      expect(result.current.selectedListId).toBe('list-1');
+    });
+
+    // Switch to a different view first
+    act(() => {
+      result.current.setView('today');
+    });
+    expect(result.current.currentView).toBe('today');
+
+    // selectList should change both selectedListId and reset view
+    act(() => {
+      result.current.selectList('list-2');
+    });
+
+    expect(result.current.selectedListId).toBe('list-2');
+    expect(result.current.currentView).toBe('list');
+  });
 });

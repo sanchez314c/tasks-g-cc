@@ -6,7 +6,7 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { ListView } from '../views/ListView';
 import { TodayView } from '../views/TodayView';
 import { UpcomingView } from '../views/UpcomingView';
@@ -172,6 +172,99 @@ describe('ListView', () => {
     const rows = screen.getAllByTestId('task-row');
     expect(rows).toHaveLength(1);
     expect(screen.getByText('Visible')).toBeInTheDocument();
+  });
+
+  it('ArrowDown moves selection to next task (task-row--selected class)', () => {
+    const listId = 'list-kb';
+    const tasks: Task[] = [
+      makeTask({ id: 'kb-1', listId, title: 'Task Alpha', parent: null, position: '0' }),
+      makeTask({ id: 'kb-2', listId, title: 'Task Beta', parent: null, position: '1' }),
+      makeTask({ id: 'kb-3', listId, title: 'Task Gamma', parent: null, position: '2' }),
+    ];
+
+    mockUseTasks.mockReturnValue(makeTaskContext({
+      tasks,
+      selectedListId: listId,
+    }));
+
+    render(<ListView />);
+
+    const container = screen.getByTestId('list-view');
+
+    // Initial state: no row selected (selectedIndex starts at -1)
+    const rowsBefore = screen.getAllByTestId('task-row');
+    for (const row of rowsBefore) {
+      expect(row.classList.contains('task-row--selected')).toBe(false);
+    }
+
+    // ArrowDown: -1 -> 0 (first task selected)
+    fireEvent.keyDown(container, { key: 'ArrowDown' });
+    const rowsAfterFirst = screen.getAllByTestId('task-row');
+    expect(rowsAfterFirst[0]!.classList.contains('task-row--selected')).toBe(true);
+    expect(rowsAfterFirst[1]!.classList.contains('task-row--selected')).toBe(false);
+
+    // ArrowDown again: 0 -> 1 (second task selected)
+    fireEvent.keyDown(container, { key: 'ArrowDown' });
+    const rowsAfterSecond = screen.getAllByTestId('task-row');
+    expect(rowsAfterSecond[0]!.classList.contains('task-row--selected')).toBe(false);
+    expect(rowsAfterSecond[1]!.classList.contains('task-row--selected')).toBe(true);
+    expect(rowsAfterSecond[2]!.classList.contains('task-row--selected')).toBe(false);
+  });
+
+  it('Space on selected task calls completeTask for needsAction task', () => {
+    const listId = 'list-kb';
+    const mockCompleteTask = vi.fn().mockResolvedValue(makeTask({ status: 'completed' }));
+    const tasks: Task[] = [
+      makeTask({
+        id: 'kb-sp-1', listId, title: 'Complete Me',
+        status: 'needsAction', parent: null, position: '0',
+      }),
+    ];
+
+    mockUseTasks.mockReturnValue(makeTaskContext({
+      tasks,
+      selectedListId: listId,
+      completeTask: mockCompleteTask,
+    }));
+
+    render(<ListView />);
+
+    const container = screen.getByTestId('list-view');
+
+    // Select first task
+    fireEvent.keyDown(container, { key: 'ArrowDown' });
+    // Press Space to toggle complete
+    fireEvent.keyDown(container, { key: ' ' });
+
+    expect(mockCompleteTask).toHaveBeenCalledWith('kb-sp-1');
+  });
+
+  it('Delete on selected task calls deleteTask', () => {
+    const listId = 'list-kb';
+    const mockDeleteTask = vi.fn().mockResolvedValue({ opId: 'op-del-1' });
+    const tasks: Task[] = [
+      makeTask({
+        id: 'kb-del-1', listId, title: 'Delete Me',
+        parent: null, position: '0',
+      }),
+    ];
+
+    mockUseTasks.mockReturnValue(makeTaskContext({
+      tasks,
+      selectedListId: listId,
+      deleteTask: mockDeleteTask,
+    }));
+
+    render(<ListView />);
+
+    const container = screen.getByTestId('list-view');
+
+    // Select first task
+    fireEvent.keyDown(container, { key: 'ArrowDown' });
+    // Press Delete to remove
+    fireEvent.keyDown(container, { key: 'Delete' });
+
+    expect(mockDeleteTask).toHaveBeenCalledWith('kb-del-1');
   });
 });
 
