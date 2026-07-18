@@ -13,8 +13,10 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "pretest": "cd node_modules/better-sqlite3 && npx node-gyp rebuild --release --silent 2>/dev/null || true",
     "test": "vitest run",
     "test:watch": "vitest",
+    "rebuild:electron": "npx @electron/rebuild -f -w better-sqlite3",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
@@ -32,6 +34,7 @@
     "@types/better-sqlite3": "7.6.13",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
+    "@vitest/coverage-v8": "^4.1.10",
     "electron": "43.1.1",
     "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",

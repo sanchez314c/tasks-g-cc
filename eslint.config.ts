@@ -28,6 +28,13 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/__tests__/**', 'src/**/*.test.ts', 'src/**/*.spec.ts'],
+    rules: {
+      // Test code uses non-null assertions after expect(x).toBeDefined()
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+  {
     ignores: [
       'dist/**', 'out/**', 'node_modules/**', '.forge/**',
       'electron.vite.config.ts', 'eslint.config.ts', 'vitest.config.ts',
