@@ -1,0 +1,76 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   TaskDeck — Neo-Noir Glass Monitor Global Styles
+   Imports design tokens and applies minimal global resets.
+   Component-specific styles live in component files or CSS modules.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@import './design-tokens.css';
+
+/* ── Reset ──────────────────────────────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Base ───────────────────────────────────────────────────────────── */
+
+html {
+  line-height: var(--line-height-normal);
+  -webkit-text-size-adjust: 100%;
+  -moz-tab-size: 4;
+  tab-size: 4;
+}
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-base);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Links ──────────────────────────────────────────────────────────── */
+
+a {
+  color: var(--accent-teal);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent-teal-hover);
+}
+
+/* ── Input resets ───────────────────────────────────────────────────── */
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+/* ── Image defaults ─────────────────────────────────────────────────── */
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+/* ── List reset ─────────────────────────────────────────────────────── */
+
+ul,
+ol {
+  list-style: none;
+}

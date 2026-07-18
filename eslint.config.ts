@@ -16,9 +16,21 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/strict-boolean-expressions': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
+      // Allow underscore-prefixed unused vars (skeleton code convention)
+      '@typescript-eslint/no-unused-vars': ['error', {
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+      }],
+      // Skeleton functions throw before reaching await; re-enable when implemented
+      '@typescript-eslint/require-await': 'off',
+      // Allow type aliases (EventMap, union types need `type` not `interface`)
+      '@typescript-eslint/consistent-type-definitions': 'off',
     },
   },
   {
-    ignores: ['dist/**', 'out/**', 'node_modules/**', '.forge/**'],
+    ignores: [
+      'dist/**', 'out/**', 'node_modules/**', '.forge/**',
+      'electron.vite.config.ts', 'eslint.config.ts', 'vitest.config.ts',
+    ],
   },
 );
