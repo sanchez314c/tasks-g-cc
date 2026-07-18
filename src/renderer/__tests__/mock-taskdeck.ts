@@ -170,6 +170,8 @@ export function createMockTaskDeck(): TaskDeckAPI {
       .mockImplementation(async (input) => makeTask({ id: input.id, status: 'needsAction' })),
     clearCompleted: vi.fn<(input: { id: string }) => Promise<void>>()
       .mockResolvedValue(undefined),
+    searchTasks: vi.fn<(input: { query: string; listId?: string }) => Promise<Task[]>>()
+      .mockResolvedValue([]),
 
     // Sync
     syncStatus: vi.fn<() => Promise<SyncStatus>>()

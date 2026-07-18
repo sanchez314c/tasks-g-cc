@@ -136,6 +136,12 @@ export function OpQueueInspector({ onClose }: OpQueueInspectorProps): ReactNode 
     void fetchData();
   }, [fetchData]);
 
+  // Resolve a conflict
+  const handleResolveConflict = useCallback(async (id: string, action: 'accept_server' | 'reapply_local'): Promise<void> => {
+    await window.taskdeck.diagResolveConflict({ id, action });
+    void fetchData();
+  }, [fetchData]);
+
   const { active, quarantined } = categorizeOps(pendingOps);
   const hasNoData = active.length === 0 && quarantined.length === 0 && conflicts.length === 0;
 
@@ -238,6 +244,24 @@ export function OpQueueInspector({ onClose }: OpQueueInspectorProps): ReactNode 
                         <span className="conflict-server" data-testid="conflict-server">
                           Server: {c.serverVersion}
                         </span>
+                      </div>
+                      <div className="conflict-actions">
+                        <button
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => { void handleResolveConflict(c.id, 'accept_server'); }}
+                          aria-label="Accept server version"
+                          data-testid="conflict-accept-server"
+                        >
+                          Accept Server
+                        </button>
+                        <button
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => { void handleResolveConflict(c.id, 'reapply_local'); }}
+                          aria-label="Reapply local version"
+                          data-testid="conflict-reapply-local"
+                        >
+                          Reapply Local
+                        </button>
                       </div>
                     </div>
                   ))}

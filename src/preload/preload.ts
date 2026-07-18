@@ -35,6 +35,7 @@ const api: TaskDeckAPI = {
   completeTask: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_COMPLETE, input),
   uncompleteTask: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_UNCOMPLETE, input),
   clearCompleted: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_CLEAR, input),
+  searchTasks: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_SEARCH, input),
 
   // ── Sync ──────────────────────────────────────────────────────────────
   syncStatus: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_STATUS),

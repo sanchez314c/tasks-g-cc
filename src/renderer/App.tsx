@@ -11,6 +11,7 @@ import {
   useRef,
 } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ListSelector } from './components/ListSelector';
 import { AuthProvider } from './state/auth-context';
 import { SyncProvider } from './state/sync-context';
 import { TaskProvider } from './state/task-context';
@@ -322,11 +323,103 @@ function ConflictToast({
   );
 }
 
+// ─── Quick-Add Route (standalone, no context providers) ───────────────────
+
+function QuickAddRoute(): ReactNode {
+  const [title, setTitle] = useState('');
+  const [lists, setLists] = useState<{ id: string; title: string }[]>([]);
+  const [selectedListId, setSelectedListId] = useState('');
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+
+  useEffect(() => {
+    void window.taskdeck.listTaskLists().then((fetched) => {
+      const active = fetched.filter((l) => !l.deleted);
+      setLists(active.map((l) => ({ id: l.id, title: l.title })));
+      if (active.length > 0 && active[0] !== undefined) {
+        setSelectedListId(active[0].id);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        void window.taskdeck.windowClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => { window.removeEventListener('keydown', handleKey); };
+  }, []);
+
+  const handleSubmit = useCallback(() => {
+    const trimmed = title.trim();
+    if (!trimmed || !selectedListId) return;
+
+    void window.taskdeck.quickAddSubmit({ listId: selectedListId, title: trimmed }).then(() => {
+      setTitle('');
+      const listName = lists.find((l) => l.id === selectedListId)?.title ?? 'list';
+      setConfirmation(`Added to ${listName}`);
+      setTimeout(() => { setConfirmation(null); }, 1500);
+    });
+  }, [title, selectedListId, lists]);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleSubmit();
+    }
+  }, [handleSubmit]);
+
+  return (
+    <div className="quick-add-window" data-testid="quick-add-window">
+      <div className="quick-add-bar">
+        <input
+          className="quick-add-input"
+          type="text"
+          placeholder="Quick add task..."
+          value={title}
+          onChange={(e) => { setTitle(e.target.value); }}
+          onKeyDown={handleKeyDown}
+          autoFocus
+          data-testid="quick-add-input"
+        />
+        {lists.length > 1 && (
+          <select
+            className="quick-add-list-select"
+            value={selectedListId}
+            onChange={(e) => { setSelectedListId(e.target.value); }}
+            aria-label="Select list"
+            data-testid="quick-add-list-select"
+          >
+            {lists.map((list) => (
+              <option key={list.id} value={list.id}>{list.title}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      {confirmation !== null && (
+        <span className="quick-add-confirmation" aria-live="polite" data-testid="quick-add-confirmation">
+          {confirmation}
+        </span>
+      )}
+    </div>
+  );
+}
+
 // ─── Main App Content ──────────────────────────────────────────────────────
 
 function AppContent(): ReactNode {
   const { authState } = useAuth();
-  const { currentView, setView } = useTasks();
+  const {
+    taskLists,
+    selectedListId,
+    currentView,
+    selectList,
+    setView,
+    createTaskList,
+    updateTaskList,
+    deleteTaskList,
+  } = useTasks();
   const [showAbout, setShowAbout] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showInspector, setShowInspector] = useState(false);
@@ -389,21 +482,9 @@ function AppContent(): ReactNode {
     return () => { unsub(); };
   }, []);
 
-  // Quick-add route: render only the quick-add input
+  // Quick-add route: standalone component with its own IPC wiring
   if (isQuickAdd) {
-    return (
-      <div className="quick-add-window" data-testid="quick-add-window">
-        <div className="quick-add-bar">
-          <input
-            className="quick-add-input"
-            type="text"
-            placeholder="Quick add task..."
-            autoFocus
-            data-testid="quick-add-input"
-          />
-        </div>
-      </div>
-    );
+    return <QuickAddRoute />;
   }
 
   // Unauthenticated / revoked: show wizard
@@ -440,7 +521,16 @@ function AppContent(): ReactNode {
 
       <div className="app-body" data-testid="app-body">
         <div className="sidebar" data-testid="sidebar">
-          {/* ListSelector component renders here when implemented */}
+          <ListSelector
+            lists={taskLists}
+            selectedId={selectedListId}
+            onSelect={selectList}
+            onCreateList={(title) => { void createTaskList(title); }}
+            onDeleteList={(id) => { void deleteTaskList(id); }}
+            onRenameList={(id, title) => { void updateTaskList(id, title); }}
+            currentView={currentView}
+            onViewChange={setView}
+          />
         </div>
         <div className="main-content" data-testid="main-content">
           <ViewTabs />

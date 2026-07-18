@@ -7,6 +7,7 @@
 import { type ReactNode, useState, useCallback, useRef, useEffect } from 'react';
 import { useTasks } from '../state/hooks';
 import type { Task } from '../../shared/ipc-types';
+import { UndoToast } from '../components/UndoToast';
 
 function sortTasks(tasks: Task[]): Task[] {
   const topLevel = tasks
@@ -66,11 +67,13 @@ export function ListView(): ReactNode {
     completeTask,
     uncompleteTask,
     deleteTask,
+    undoDelete,
   } = useTasks();
 
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [quickAddValue, setQuickAddValue] = useState('');
+  const [undoInfo, setUndoInfo] = useState<{ taskTitle: string; taskId: string; opId: string } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const quickAddRef = useRef<HTMLInputElement>(null);
 
@@ -128,7 +131,11 @@ export function ListView(): ReactNode {
         case 'Delete': {
           e.preventDefault();
           const task = sorted[selectedIndex];
-          if (task) void deleteTask(task.id);
+          if (task) {
+            void deleteTask(task.id).then((result) => {
+              setUndoInfo({ taskTitle: task.title, taskId: task.id, opId: result.opId });
+            });
+          }
           break;
         }
         case 'Enter': {
@@ -231,6 +238,16 @@ export function ListView(): ReactNode {
             );
           })}
         </div>
+      )}
+      {undoInfo !== null && (
+        <UndoToast
+          taskTitle={undoInfo.taskTitle}
+          onUndo={() => {
+            undoDelete(undoInfo.taskId, undoInfo.opId);
+            setUndoInfo(null);
+          }}
+          onDismiss={() => { setUndoInfo(null); }}
+        />
       )}
     </div>
   );

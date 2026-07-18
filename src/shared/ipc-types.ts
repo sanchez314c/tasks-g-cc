@@ -54,34 +54,29 @@ export const TaskSchema = z.object({
 });
 export type Task = z.infer<typeof TaskSchema>;
 
-export const PendingOpSchema = z.object({
-  id: z.uuid(),
-  entityType: z.enum(['task', 'tasklist']),
-  entityId: z.uuid(),
-  listId: z.string().nullable(),
-  opType: z.enum([
-    'CREATE', 'UPDATE', 'DELETE', 'MOVE',
-    'COMPLETE', 'UNCOMPLETE', 'CLEAR_COMPLETED',
-  ]),
-  payload: z.string(),
-  status: z.enum(['pending', 'in_flight', 'uncertain', 'failed', 'quarantined']),
-  attempts: z.number(),
-  lastError: z.string().nullable(),
-  sentRev: z.number().nullable(),
-  notBefore: z.string().nullable(),
-  nextAttemptAt: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-export type PendingOp = z.infer<typeof PendingOpSchema>;
+export interface PendingOp {
+  id: string;
+  entityType: 'task' | 'tasklist';
+  entityId: string;
+  listId: string | null;
+  opType: 'CREATE' | 'UPDATE' | 'DELETE' | 'MOVE' | 'COMPLETE' | 'UNCOMPLETE' | 'CLEAR_COMPLETED';
+  payload: string;
+  status: 'pending' | 'in_flight' | 'uncertain' | 'failed' | 'quarantined';
+  attempts: number;
+  lastError: string | null;
+  sentRev: number | null;
+  notBefore: string | null;
+  nextAttemptAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 
-export const SyncCursorSchema = z.object({
-  listId: z.uuid(),
-  updatedMin: z.string(),
-  lastSync: z.string(),
-  fullSync: z.boolean(),
-});
-export type SyncCursor = z.infer<typeof SyncCursorSchema>;
+export interface SyncCursor {
+  listId: string;
+  updatedMin: string;
+  lastSync: string;
+  fullSync: boolean;
+}
 
 export const ConflictSchema = z.object({
   id: z.uuid(),
@@ -94,22 +89,19 @@ export const ConflictSchema = z.object({
 });
 export type Conflict = z.infer<typeof ConflictSchema>;
 
-export const SyncStatusSchema = z.object({
-  state: z.enum(['idle', 'pushing', 'pulling']),
-  isOffline: z.boolean(),
-  lastSync: z.string().nullable(),
-  lastError: z.string().nullable(),
-  pendingCount: z.number(),
-});
-export type SyncStatus = z.infer<typeof SyncStatusSchema>;
+export interface SyncStatus {
+  state: 'idle' | 'pushing' | 'pulling';
+  isOffline: boolean;
+  lastSync: string | null;
+  lastError: string | null;
+  pendingCount: number;
+}
 
-export const AuthStateSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('authenticated') }),
-  z.object({ status: z.literal('unauthenticated') }),
-  z.object({ status: z.literal('revoked') }),
-  z.object({ status: z.literal('network_error'), message: z.string() }),
-]);
-export type AuthState = z.infer<typeof AuthStateSchema>;
+export type AuthState =
+  | { status: 'authenticated' }
+  | { status: 'unauthenticated' }
+  | { status: 'revoked' }
+  | { status: 'network_error'; message: string };
 
 // ─── Request Schemas ─────────────────────────────────────────────────────────
 
@@ -196,21 +188,19 @@ export const TaskSearchSchema = z.object({
   listId: z.uuid().optional(),
 });
 
-export const DbRebuildResultSchema = z.object({
-  success: z.boolean(),
-  blocked: z.boolean().optional(),
-  pendingCount: z.number().optional(),
-});
-export type DbRebuildResult = z.infer<typeof DbRebuildResultSchema>;
+export interface DbRebuildResult {
+  success: boolean;
+  blocked?: boolean;
+  pendingCount?: number;
+}
 
-export const SettingsSchema = z.object({
-  pollIntervalFocused: z.number(),
-  pollIntervalUnfocused: z.number(),
-  showCompleted: z.boolean(),
-  autoStart: z.boolean(),
-  globalHotkey: z.string(),
-});
-export type Settings = z.infer<typeof SettingsSchema>;
+export interface Settings {
+  pollIntervalFocused: number;
+  pollIntervalUnfocused: number;
+  showCompleted: boolean;
+  autoStart: boolean;
+  globalHotkey: string;
+}
 
 // ─── IPC Channel Names ──────────────────────────────────────────────────────
 
@@ -278,14 +268,6 @@ export const PUSH_EVENTS = {
 } as const;
 
 // ─── SQLite Schema DDL ──────────────────────────────────────────────────────
-
-export const WAL_PRAGMAS = `
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = NORMAL;
-PRAGMA foreign_keys = ON;
-PRAGMA busy_timeout = 5000;
-PRAGMA cache_size = -8000;
-` as const;
 
 export const MIGRATION_001 = `
 -- Version tracking
@@ -474,6 +456,7 @@ export interface TaskDeckAPI {
   completeTask(input: { id: string }): Promise<Task>;
   uncompleteTask(input: { id: string }): Promise<Task>;
   clearCompleted(input: { id: string }): Promise<void>;
+  searchTasks(input: { query: string; listId?: string }): Promise<Task[]>;
 
   // Sync
   syncStatus(): Promise<SyncStatus>;
