@@ -162,7 +162,7 @@ function getWindowCapabilities(): WindowCapability[] {
 
 function getWebPreferences(): Electron.WebPreferences {
   return {
-    sandbox: true,
+    sandbox: false, // ESM (.mjs) preload requires a non-sandboxed renderer
     contextIsolation: true,
     nodeIntegration: false,
     preload: join(__dirname, '../preload/preload.mjs'),
