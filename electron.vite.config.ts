@@ -8,6 +8,7 @@ export default defineConfig({
       outDir: 'out/main',
       rollupOptions: {
         input: resolve(import.meta.dirname, 'src/main/main.ts'),
+        output: { entryFileNames: 'index.js' },
       },
     },
   },
@@ -17,6 +18,7 @@ export default defineConfig({
       outDir: 'out/preload',
       rollupOptions: {
         input: resolve(import.meta.dirname, 'src/preload/preload.ts'),
+        output: { entryFileNames: 'preload.mjs', format: 'es' },
       },
     },
   },
