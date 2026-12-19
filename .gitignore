@@ -7,3 +7,7 @@ out/
 .env.*
 *.tsbuildinfo
 coverage/
+archive/
+!.env.example
+.venv/
+venv/
